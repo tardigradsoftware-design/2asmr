@@ -138,7 +138,7 @@ function makeController({ canvasId, bigId, toggleId, restartId, seekId, timeId, 
     if (playing) {
       t = actx.currentTime - startedAt;
       if (t >= duration) {
-        if (ui.loop.checked) {
+        if (ui.loop?.checked ?? true) {
           t = 0;
           play();
         } else {
@@ -307,9 +307,12 @@ const pages = {
 };
 // ---- spin ---------------------------------------------------------------
 
-const spinCtl = makePlayer({
-  canvas: $('c-spin'),
-  ui: { toggle: $('play-spin'), seek: $('scrub-spin'), time: $('time-spin'), loop: { checked: true }, mute: $('mute-spin') },
+const spinCtl = makeController({
+  canvasId: 'c-spin',
+  toggleId: 'play-spin',
+  seekId: 'scrub-spin',
+  timeId: 'time-spin',
+  muteId: 'mute-spin',
   duration: SPIN_DUR,
   build: () => {
     const r = createSpinRenderer({
@@ -332,9 +335,12 @@ for (const id of ['s-bg', 's-speed', 's-title']) $(id).addEventListener('change'
 
 // ---- planets ------------------------------------------------------------
 
-const planetsCtl = makePlayer({
-  canvas: $('c-planets'),
-  ui: { toggle: $('play-planets'), seek: $('scrub-planets'), time: $('time-planets'), loop: { checked: true }, mute: $('mute-planets') },
+const planetsCtl = makeController({
+  canvasId: 'c-planets',
+  toggleId: 'play-planets',
+  seekId: 'scrub-planets',
+  timeId: 'time-planets',
+  muteId: 'mute-planets',
   duration: PLANETS_DUR,
   build: () => {
     const r = createPlanetsRenderer({
@@ -352,9 +358,12 @@ for (const id of ['pl-bg', 'pl-speed']) $(id).addEventListener('change', () => p
 
 // ---- cuts ---------------------------------------------------------------
 
-const cutsCtl = makePlayer({
-  canvas: $('c-cuts'),
-  ui: { toggle: $('play-cuts'), seek: $('scrub-cuts'), time: $('time-cuts'), loop: { checked: true }, mute: $('mute-cuts') },
+const cutsCtl = makeController({
+  canvasId: 'c-cuts',
+  toggleId: 'play-cuts',
+  seekId: 'scrub-cuts',
+  timeId: 'time-cuts',
+  muteId: 'mute-cuts',
   duration: CUTS_DUR,
   build: () => {
     const r = createCutsRenderer({
