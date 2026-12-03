@@ -9,6 +9,11 @@ import { DURATION as WAR_DUR, createWarRenderer } from './war.js';
 import { DURATION as SPIN_DUR, createSpinRenderer } from './spin.js';
 import { DURATION as PLANETS_DUR, createPlanetsRenderer } from './planets.js';
 import { DURATION as CUTS_DUR, createCutsRenderer } from './cuts.js';
+import { DURATION as BOUNCE_DUR, createBounceRenderer } from './bounce.js';
+import { DURATION as ESCAPE_DUR, createEscapeRenderer } from './escape.js';
+import { DURATION as TERR_DUR, createTerritoryRenderer } from './territory.js';
+import { DURATION as FLAG_DUR, createFlagRenderer } from './flag.js';
+import { DURATION as SORT_DUR, createSortRenderer } from './sort.js';
 
 const $ = (id) => document.getElementById(id);
 const makeCanvas = (w, h) => {
@@ -304,6 +309,11 @@ const pages = {
   spin: document.querySelector('[data-page="spin"]'),
   planets: document.querySelector('[data-page="planets"]'),
   cuts: document.querySelector('[data-page="cuts"]'),
+  bounce: document.querySelector('[data-page="bounce"]'),
+  escape: document.querySelector('[data-page="escape"]'),
+  territory: document.querySelector('[data-page="territory"]'),
+  flag: document.querySelector('[data-page="flag"]'),
+  sort: document.querySelector('[data-page="sort"]'),
 };
 // ---- spin ---------------------------------------------------------------
 
@@ -381,6 +391,59 @@ const cutsCtl = makeController({
 });
 for (const id of ['cu-obj', 'cu-target', 'cu-bg']) $(id).addEventListener('change', () => cutsCtl.rebuild());
 
+// ---- bounce -------------------------------------------------------------
+const bounceCtl = makeController({
+  canvasId: 'c-bounce', toggleId: 'play-bounce', seekId: 'scrub-bounce', timeId: 'time-bounce', muteId: 'mute-bounce',
+  duration: BOUNCE_DUR,
+  build: () => {
+    const r = createBounceRenderer({ grow: Number($('bo-grow').value) });
+    return { draw: r.draw, audio: (sr) => renderPopAudio(r.timeline.events, BOUNCE_DUR, sr) };
+  },
+});
+$('bo-grow').addEventListener('change', () => bounceCtl.rebuild());
+
+// ---- escape -------------------------------------------------------------
+const escapeCtl = makeController({
+  canvasId: 'c-escape', toggleId: 'play-escape', seekId: 'scrub-escape', timeId: 'time-escape', muteId: 'mute-escape',
+  duration: ESCAPE_DUR,
+  build: () => {
+    const r = createEscapeRenderer({ speed: Number($('es-speed').value) });
+    return { draw: r.draw, audio: (sr) => renderPopAudio(r.timeline.events, ESCAPE_DUR, sr) };
+  },
+});
+$('es-speed').addEventListener('change', () => escapeCtl.rebuild());
+
+// ---- territory ----------------------------------------------------------
+const territoryCtl = makeController({
+  canvasId: 'c-territory', toggleId: 'play-territory', seekId: 'scrub-territory', timeId: 'time-territory', muteId: 'mute-territory',
+  duration: TERR_DUR,
+  build: () => {
+    const r = createTerritoryRenderer();
+    return { draw: r.draw, audio: (sr) => renderPopAudio([], TERR_DUR, sr) };
+  },
+});
+
+// ---- flag ---------------------------------------------------------------
+const flagCtl = makeController({
+  canvasId: 'c-flag', toggleId: 'play-flag', seekId: 'scrub-flag', timeId: 'time-flag', muteId: 'mute-flag',
+  duration: FLAG_DUR,
+  build: () => {
+    const r = createFlagRenderer({ flag: $('fl-flag').value });
+    return { draw: r.draw, audio: (sr) => renderPopAudio([], FLAG_DUR, sr) };
+  },
+});
+$('fl-flag').addEventListener('change', () => flagCtl.rebuild());
+
+// ---- sort ---------------------------------------------------------------
+const sortCtl = makeController({
+  canvasId: 'c-sort', toggleId: 'play-sort', seekId: 'scrub-sort', timeId: 'time-sort', muteId: 'mute-sort',
+  duration: SORT_DUR,
+  build: () => {
+    const r = createSortRenderer();
+    return { draw: r.draw, audio: (sr) => renderPopAudio(r.timeline.events, SORT_DUR, sr) };
+  },
+});
+
 const tabs = document.querySelectorAll('.tabs a');
 
 function route() {
@@ -403,6 +466,11 @@ function frame() {
   spinCtl.frame();
   planetsCtl.frame();
   cutsCtl.frame();
+  bounceCtl.frame();
+  escapeCtl.frame();
+  territoryCtl.frame();
+  flagCtl.frame();
+  sortCtl.frame();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

@@ -16,6 +16,11 @@
         <a href="#/spin" data-tab="spin">Spin Arena</a>
         <a href="#/planets" data-tab="planets">Gezegenler</a>
         <a href="#/cuts" data-tab="cuts">10000 Kesim</a>
+        <a href="#/bounce" data-tab="bounce">Büyüyen Top</a>
+        <a href="#/escape" data-tab="escape">Halka Kaçış</a>
+        <a href="#/territory" data-tab="territory">Bölge Savaşı</a>
+        <a href="#/flag" data-tab="flag">Bayrak</a>
+        <a href="#/sort" data-tab="sort">Sıralama</a>
       </nav>
     </header>
 
@@ -230,6 +235,46 @@
           <label>Arka Plan<select id="cu-bg"><option value="dark">Koyu</option><option value="light">Açık</option></select></label>
           <p class="hint">Render: <code>npm run render -- --game cuts</code></p>
         </aside>
+      </section>
+
+      <!-- PAGE 7: BÜYÜYEN TOP -->
+      <section class="page" data-page="bounce">
+        <div class="player-wrap"><div class="stage"><canvas id="c-bounce" width="720" height="1280"></canvas></div>
+          <div class="bar"><button class="btn" id="play-bounce">Play</button><input class="scrub" id="scrub-bounce" type="range" min="0" max="25" step="0.0333" value="0" /><span class="time" id="time-bounce">0.0s</span><button class="btn" id="mute-bounce">Mute</button></div>
+        </div>
+        <aside class="panel"><h2>Büyüyen Top</h2><label>Büyüme<select id="bo-grow"><option value="3">Yavaş</option><option value="4.2" selected>Normal</option><option value="6">Hızlı</option></select></label></aside>
+      </section>
+
+      <!-- PAGE 8: HALKA KAÇIŞ -->
+      <section class="page" data-page="escape">
+        <div class="player-wrap"><div class="stage"><canvas id="c-escape" width="720" height="1280"></canvas></div>
+          <div class="bar"><button class="btn" id="play-escape">Play</button><input class="scrub" id="scrub-escape" type="range" min="0" max="30" step="0.0333" value="0" /><span class="time" id="time-escape">0.0s</span><button class="btn" id="mute-escape">Mute</button></div>
+        </div>
+        <aside class="panel"><h2>Halka Kaçış</h2><label>Hız<select id="es-speed"><option value="1">1x</option><option value="1.5">1.5x</option><option value="2">2x</option></select></label></aside>
+      </section>
+
+      <!-- PAGE 9: BÖLGE SAVAŞI -->
+      <section class="page" data-page="territory">
+        <div class="player-wrap"><div class="stage"><canvas id="c-territory" width="720" height="1280"></canvas></div>
+          <div class="bar"><button class="btn" id="play-territory">Play</button><input class="scrub" id="scrub-territory" type="range" min="0" max="30" step="0.0333" value="0" /><span class="time" id="time-territory">0.0s</span><button class="btn" id="mute-territory">Mute</button></div>
+        </div>
+        <aside class="panel"><h2>Bölge Savaşı</h2><p class="hint">4 renk birbirinin pikselini yutuyor.</p></aside>
+      </section>
+
+      <!-- PAGE 10: BAYRAK -->
+      <section class="page" data-page="flag">
+        <div class="player-wrap"><div class="stage"><canvas id="c-flag" width="720" height="1280"></canvas></div>
+          <div class="bar"><button class="btn" id="play-flag">Play</button><input class="scrub" id="scrub-flag" type="range" min="0" max="18" step="0.0333" value="0" /><span class="time" id="time-flag">0.0s</span><button class="btn" id="mute-flag">Mute</button></div>
+        </div>
+        <aside class="panel"><h2>Bayrak Tahmini</h2><label>Ülke<select id="fl-flag"><option value="tr">Türkiye</option><option value="fr">Fransa</option><option value="jp">Japonya</option><option value="br">Brezilya</option></select></label></aside>
+      </section>
+
+      <!-- PAGE 11: SIRALAMA -->
+      <section class="page" data-page="sort">
+        <div class="player-wrap"><div class="stage"><canvas id="c-sort" width="720" height="1280"></canvas></div>
+          <div class="bar"><button class="btn" id="play-sort">Play</button><input class="scrub" id="scrub-sort" type="range" min="0" max="22" step="0.0333" value="0" /><span class="time" id="time-sort">0.0s</span><button class="btn" id="mute-sort">Mute</button></div>
+        </div>
+        <aside class="panel"><h2>Mükemmel Sıralama</h2><p class="hint">60 renkli çubuk gökkuşağına diziliyor.</p></aside>
       </section>
     </main>
 
