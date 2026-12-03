@@ -164,6 +164,68 @@ export function renderAudio(tl, sampleRate = 44100) {
   return { sampleRate: sr, left: L, right: R };
 }
 
+/**
+ * Generic pop/zap soundtrack for press & war scenes.
+ * events: [{ t, pan, base }] — base = pitch in Hz (low = crush, high = zap).
+ */
+export function renderPopAudio(events, duration, sampleRate = 44100) {
+  const sr = sampleRate;
+  const total = Math.ceil(duration * sr);
+  const L = new Float32Array(total);
+  const R = new Float32Array(total);
+  const rnd = mulberry32(777);
+
+  let brown = 0;
+  for (let i = 0; i < total; i++) {
+    const white = rnd() * 2 - 1;
+    brown = (brown + 0.02 * white) / 1.02;
+    const v = brown * 0.1 + white * 0.001;
+    L[i] += v;
+    R[i] += v * 0.92;
+  }
+
+  for (const e of events) {
+    const s0 = Math.floor(e.t * sr);
+    const gl = Math.cos(((e.pan + 1) * Math.PI) / 4);
+    const gr = Math.sin(((e.pan + 1) * Math.PI) / 4);
+    const len = Math.floor(0.16 * sr);
+    let ph = 0;
+    let low = 0;
+    let band = 0;
+    for (let i = 0; i < len && s0 + i < total; i++) {
+      const tt = i / sr;
+      ph += (2 * Math.PI * (e.base * (1 + 2.2 * Math.exp(-tt / 0.02)))) / sr;
+      const env = Math.exp(-tt / 0.045);
+      const f = 2 * Math.sin((Math.PI * 3200) / sr);
+      low += f * band;
+      const high = rnd() * 2 - 1 - low - (1 / 1.4) * band;
+      band += f * high;
+      const v = Math.sin(ph) * env * 0.28 + band * env * 0.12;
+      L[s0 + i] += v * gl;
+      R[s0 + i] += v * gr;
+    }
+  }
+
+  let peak = 0;
+  for (let i = 0; i < total; i++) {
+    const a = Math.abs(L[i]);
+    const b = Math.abs(R[i]);
+    if (a > peak) peak = a;
+    if (b > peak) peak = b;
+  }
+  const gain = peak > 0 ? 0.9 / peak : 1;
+  const fadeIn = Math.floor(0.02 * sr);
+  const fadeOut = Math.floor(0.4 * sr);
+  for (let i = 0; i < total; i++) {
+    let g = gain;
+    if (i < fadeIn) g *= i / fadeIn;
+    if (i > total - fadeOut) g *= (total - i) / fadeOut;
+    L[i] *= g;
+    R[i] *= g;
+  }
+  return { sampleRate: sr, left: L, right: R };
+}
+
 /** 16-bit PCM WAV (stereo) as a Uint8Array. */
 export function encodeWav({ sampleRate, left, right }) {
   const n = left.length;

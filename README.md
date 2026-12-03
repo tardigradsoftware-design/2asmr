@@ -1,11 +1,13 @@
-# 2asmr — Pixel Fruit shorts
+# 2asmr — Rahatlatıcı shorts hub
 
-"Can you guess the fruit?" — a knife cuts a pixel canvas from 1×1 to 64×64
-(126 cuts, 4,096 pixels) in 20 s, 720×1280 @ 30 fps.
+Tek HTML hub (`src/index.html`), her oyun kendi sayfasında + kendi ayarlarıyla:
 
-One scene module (`src/scene.js`) drives both the live browser preview and the
-final MP4 render, and the soundtrack is synthesised from the same cut timeline
-(`src/audio.js`), so preview and render match.
+- **Pixel Fruit** (`src/scene.js`) — bıçak piksel tuvali 1×1→64×64 kesiyor (20 sn)
+- **Pres Top** (`src/press.js`) — pres topu eziyor, her top 3'e bölünüyor (30 sn)
+- **Kim Kazanır?** (`src/war.js`) — dairede çizgi savaşı, skor sayacı (30 sn)
+
+Her sahne deterministik: tarayıcı önizlemesi ile MP4 render birebir aynı.
+Sesler de aynı zaman çizgisinden sentezleniyor (`src/audio.js`).
 
 ## Preview (no render)
 
@@ -18,6 +20,8 @@ npm run preview        # http://0.0.0.0:5173/
 
 ```bash
 npm run render -- --fruit strawberry     # out/pixel-fruit-strawberry.mp4
+npm run render -- --game press           # out/press.mp4
+npm run render -- --game war             # out/war.mp4
 ```
 
 Needs ffmpeg (`FFMPEG_PATH`, system `ffmpeg`, or `pip install imageio-ffmpeg`).

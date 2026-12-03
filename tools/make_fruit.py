@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "assets" / "fruit-src"
 OUT = ROOT / "src" / "fruits.js"
 
-SIZE = 64        # grid cells per side
+SIZE = 128       # grid cells per side
 MARGIN = 1       # empty cells kept around the fruit
 COLORS = 32      # palette size after downsampling
 
