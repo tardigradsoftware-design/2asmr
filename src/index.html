@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pixel Fruit · Önizleme</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="wrap">
+      <div class="player">
+        <canvas id="stage" width="720" height="1280"></canvas>
+        <button id="big" class="big" aria-label="Oynat">▶</button>
+        <span class="badge">ÖNİZLEME</span>
+      </div>
+      <div class="bar">
+        <button id="toggle">Oynat</button>
+        <button id="restart">Baştan</button>
+        <input id="seek" type="range" min="0" max="20" step="0.01" value="0" aria-label="Zaman" />
+        <span id="time">0.0 / 20.0</span>
+        <label><input id="loop" type="checkbox" checked /> Döngü</label>
+        <label><input id="mute" type="checkbox" /> Sessiz</label>
+        <select id="fruit" aria-label="Meyve"></select>
+      </div>
+    </main>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>
