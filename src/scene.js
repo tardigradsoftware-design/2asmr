@@ -13,7 +13,7 @@ export const TITLE = ['CAN YOU GUESS', 'THE FRUIT?'];
 
 const STAGES = 6; // 1x1 -> 64x64
 const HORIZON = 300;
-const KNIFE = { blade: 520, handle: 230, half: 9 };
+const KNIFE = { blade: 520, handle: 230, half: 6 };
 
 // grid-line look per stage: [width px, alpha]
 const LINE_STYLE = [null, [6, 0.92], [5, 0.9], [4, 0.85], [3, 0.75], [2, 0.6], [1, 0.55]];
@@ -29,6 +29,16 @@ const easeOutBack = (u) => {
   const c3 = c1 + 1;
   return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2);
 };
+
+function mulberry32(seed) {
+  let a = seed | 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 /** Build the cut schedule: every cut, when it moves, when its blade travels. */
 export function buildTimeline() {
@@ -153,6 +163,30 @@ export function createRenderer(fruit, env) {
   const cellCtx = cellCanvas.getContext('2d');
   const cellImg = cellCtx.createImageData(CELL, CELL);
 
+  // fine film grain, generated once
+  const grain = env.makeCanvas(128, 128);
+  {
+    const g = grain.getContext('2d');
+    const img = g.createImageData(128, 128);
+    const rnd = mulberry32(7);
+    for (let i = 0; i < 128 * 128; i++) {
+      const v = rnd();
+      const shade = v < 0.5 ? 0 : 255;
+      img.data[i * 4] = shade;
+      img.data[i * 4 + 1] = shade;
+      img.data[i * 4 + 2] = shade;
+      img.data[i * 4 + 3] = Math.floor(Math.abs(v - 0.5) * 2 * 255);
+    }
+    g.putImageData(img, 0, 0);
+  }
+  const drawGrain = (ctx, x, y, w, h, alpha) => {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = ctx.createPattern(grain, 'repeat');
+    ctx.fillRect(x, y, w, h);
+    ctx.restore();
+  };
+
   const stageCuts = Array.from({ length: STAGES + 1 }, () => ({ V: [], H: [] }));
   for (const c of tl.cuts) stageCuts[c.stage][c.orient].push(c);
 
@@ -175,12 +209,19 @@ export function createRenderer(fruit, env) {
   function drawCells(ctx, t, s, inProgress) {
     const { n, sat } = levels[s];
     const stride = (n + 1) * 3;
-    const done = stageCuts[s];
     const bV = new Uint8Array(n + 1);
     const bH = new Uint8Array(n + 1);
     if (s > 0) {
-      for (const c of done.V) if (c.te <= t) bV[c.k] = 1;
-      for (const c of done.H) if (c.te <= t) bH[c.k] = 1;
+      // every line cut in earlier stages is a permanent boundary
+      for (let st = 1; st < s; st++) {
+        const step = 1 << (s - st);
+        for (let k = 1; k < 1 << st; k++) {
+          bV[k * step] = 1;
+          bH[k * step] = 1;
+        }
+      }
+      for (const c of stageCuts[s].V) if (c.te <= t) bV[c.k] = 1;
+      for (const c of stageCuts[s].H) if (c.te <= t) bH[c.k] = 1;
     }
     let progV = null;
     let progH = null;
@@ -205,14 +246,12 @@ export function createRenderer(fruit, env) {
     const data = cellImg.data;
     for (let j = 0; j < n; j++) {
       const rx = progV && j < tipRow ? xSplit : xPlain;
-      const ry0 = progH ? ySplit.a[j] : yPlain.a[j];
-      const ry1 = progH ? ySplit.e[j] : yPlain.e[j];
       for (let i = 0; i < n; i++) {
         const ry = progH && i < tipCol ? ySplit : yPlain;
         const x0 = rx.a[i];
         const x1 = rx.e[i];
-        const y0 = progH && i < tipCol ? ry.a[j] : ry0;
-        const y1 = progH && i < tipCol ? ry.e[j] : ry1;
+        const y0 = ry.a[j];
+        const y1 = ry.e[j];
         const cnt = (x1 - x0) * (y1 - y0);
         const p = y1 * stride + x1 * 3;
         const q = y0 * stride + x1 * 3;
@@ -230,53 +269,42 @@ export function createRenderer(fruit, env) {
     ctx.drawImage(cellCanvas, 0, 0, n, n, BOARD.x, BOARD.y, BOARD.size, BOARD.size);
   }
 
-  // ---- grid lines --------------------------------------------------------
+  // ---- grooves -----------------------------------------------------------
 
   const lineStart = (w, pos) => (w % 2 === 0 ? pos - w / 2 : pos - (w - 1) / 2);
+
+  // A soft shoulder under a dark core: reads as a cut with depth, never as a flash.
+  function groove(ctx, orient, pos, w, alpha, from, to) {
+    const halo = w + 2;
+    ctx.fillStyle = `rgba(0,0,0,${(alpha * 0.16).toFixed(3)})`;
+    if (orient === 'V') ctx.fillRect(lineStart(halo, pos), from, halo, to - from);
+    else ctx.fillRect(from, lineStart(halo, pos), to - from, halo);
+    ctx.fillStyle = `rgba(24,24,28,${alpha.toFixed(3)})`;
+    if (orient === 'V') ctx.fillRect(lineStart(w, pos), from, w, to - from);
+    else ctx.fillRect(from, lineStart(w, pos), to - from, w);
+  }
 
   function drawLines(ctx, t, s, inProgress, fade) {
     const { x: bx, y: by, size: bs } = BOARD;
     for (let st = 1; st <= s; st++) {
-      const n = 1 << st;
-      const cell = bs / n;
       const [w, alpha] = LINE_STYLE[st];
       const lists = stageCuts[st];
-      ctx.fillStyle = `rgba(26,26,30,${(alpha * fade).toFixed(3)})`;
       for (const c of lists.V) {
-        if (st < s || c.te <= t) ctx.fillRect(lineStart(w, bx + c.k * cell), by, w, bs);
+        if (st < s || c.te <= t) groove(ctx, 'V', bx + c.pos, w, alpha * fade, by, by + bs);
       }
       for (const c of lists.H) {
-        if (st < s || c.te <= t) ctx.fillRect(bx, lineStart(w, by + c.k * cell), bs, w);
+        if (st < s || c.te <= t) groove(ctx, 'H', by + c.pos, w, alpha * fade, bx, bx + bs);
       }
     }
     if (inProgress && inProgress.ts <= t) {
       const p = strokeProgress(inProgress, t);
       const [w, alpha] = LINE_STYLE[inProgress.stage];
-      const c = inProgress;
-      ctx.fillStyle = `rgba(20,20,24,${Math.min(1, alpha * fade + 0.25).toFixed(3)})`;
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
-      if (c.orient === 'V') {
-        const x = lineStart(w, bx + c.pos);
-        ctx.fillStyle = `rgba(20,20,24,${Math.min(1, alpha * fade + 0.25).toFixed(3)})`;
-        ctx.fillRect(x, by, w, bs * p);
-        ctx.fillStyle = 'rgba(255,255,255,0.8)';
-        ctx.fillRect(x + w, by, 1, bs * p);
+      const a = Math.min(1, alpha * fade + 0.2);
+      if (inProgress.orient === 'V') {
+        groove(ctx, 'V', bx + inProgress.pos, w, a, by, by + bs * p);
       } else {
-        const y = lineStart(w, by + c.pos);
-        ctx.fillStyle = `rgba(20,20,24,${Math.min(1, alpha * fade + 0.25).toFixed(3)})`;
-        ctx.fillRect(bx, y, bs * p, w);
-        ctx.fillStyle = 'rgba(255,255,255,0.8)';
-        ctx.fillRect(bx, y + w, bs * p, 1);
+        groove(ctx, 'H', by + inProgress.pos, w, a, bx, bx + bs * p);
       }
-    }
-    // a short white flash where a blade just landed
-    for (const c of tl.cuts) {
-      if (c.te > t || t - c.te > 0.2) continue;
-      const u = (t - c.te) / 0.2;
-      const w = LINE_STYLE[c.stage][0] + 2;
-      ctx.fillStyle = `rgba(255,255,255,${(0.7 * (1 - u)).toFixed(3)})`;
-      if (c.orient === 'V') ctx.fillRect(lineStart(w, bx + c.pos), by, w, bs);
-      else ctx.fillRect(bx, lineStart(w, by + c.pos), bs, w);
     }
   }
 
@@ -306,6 +334,8 @@ export function createRenderer(fruit, env) {
     vignette.addColorStop(1, 'rgba(0,0,0,0.24)');
     ctx.fillStyle = vignette;
     ctx.fillRect(0, 0, W, H);
+
+    drawGrain(ctx, 0, 0, W, H, 0.05);
   }
 
   function drawBoardBase(ctx) {
@@ -338,61 +368,20 @@ export function createRenderer(fruit, env) {
     ctx.fill();
   }
 
-  function drawBoardBorder(ctx) {
+  function drawBoardFinish(ctx) {
     const { x, y, size } = BOARD;
+    // soft directional light across the surface
+    const light = ctx.createLinearGradient(x, y, x + size, y + size);
+    light.addColorStop(0, 'rgba(255,255,255,0.07)');
+    light.addColorStop(0.5, 'rgba(255,255,255,0)');
+    light.addColorStop(1, 'rgba(0,0,0,0.08)');
+    ctx.fillStyle = light;
+    ctx.fillRect(x, y, size, size);
+    drawGrain(ctx, x, y, size, size, 0.045);
+
     ctx.lineWidth = 3;
     ctx.strokeStyle = '#222226';
     ctx.strokeRect(x - 1.5, y - 1.5, size + 3, size + 3);
-  }
-
-  // ---- reveal: shine + sparkles -----------------------------------------
-
-  function drawReveal(ctx, t) {
-    const { x, y, size } = BOARD;
-    const u = (t - (tl.outroStart + 0.3)) / 0.95;
-    if (u > 0 && u < 1) {
-      const cx = x - 140 + easeInOutSine(u) * (size + 280);
-      const slant = 190;
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(x, y, size, size);
-      ctx.clip();
-      const g = ctx.createLinearGradient(cx - 95, 0, cx + 95, 0);
-      g.addColorStop(0, 'rgba(255,255,255,0)');
-      g.addColorStop(0.5, 'rgba(255,255,255,0.6)');
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.moveTo(cx - 95, y);
-      ctx.lineTo(cx + 95, y);
-      ctx.lineTo(cx + 95 - slant, y + size);
-      ctx.lineTo(cx - 95 - slant, y + size);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-    const stars = [
-      [x + 96, y + 84, 0.45, 26],
-      [x + 410, y + 150, 0.62, 20],
-      [x + 372, y + 420, 0.8, 16],
-    ];
-    for (const [sx, sy, delay, r] of stars) {
-      const v = (t - (tl.outroStart + delay)) / 0.7;
-      if (v <= 0 || v >= 1) continue;
-      const k = Math.sin(Math.PI * v);
-      ctx.save();
-      ctx.translate(sx, sy);
-      ctx.rotate(v * 0.9);
-      ctx.fillStyle = `rgba(255,255,255,${(0.95 * k).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.moveTo(0, -r * k);
-      ctx.quadraticCurveTo(0, 0, r * k, 0);
-      ctx.quadraticCurveTo(0, 0, 0, r * k);
-      ctx.quadraticCurveTo(0, 0, -r * k, 0);
-      ctx.quadraticCurveTo(0, 0, 0, -r * k);
-      ctx.fill();
-      ctx.restore();
-    }
   }
 
   // ---- knife -------------------------------------------------------------
@@ -417,15 +406,15 @@ export function createRenderer(fruit, env) {
     const S = startPoint(c);
     const E = endPoint(c);
     if (t < c.ts) {
+      // lift off the surface, reposition, land on the next line
       const prev = i > 0 ? cuts[i - 1] : null;
       const from = prev ? endPoint(prev) : S;
-      const fromAngle = prev ? angleOf(prev) : 0;
       const u = clamp01((t - c.t0) / (c.ts - c.t0));
       const e = easeInOutCubic(u);
       return {
         x: lerp(from.x, S.x, e),
         y: lerp(from.y, S.y, e),
-        angle: lerp(fromAngle, angleOf(c), e),
+        angle: u < 0.5 ? (prev ? angleOf(prev) : 0) : angleOf(c),
         lift: Math.sin(Math.PI * u),
       };
     }
@@ -448,43 +437,45 @@ export function createRenderer(fruit, env) {
     ctx.save();
     ctx.translate(k.x, k.y);
     ctx.rotate(k.angle);
-    ctx.shadowColor = `rgba(0,0,0,${(0.3 - k.lift * 0.12).toFixed(3)})`;
-    ctx.shadowBlur = 12 + k.lift * 20;
-    ctx.shadowOffsetX = 8 + k.lift * 16;
-    ctx.shadowOffsetY = 12 + k.lift * 20;
+    const sc = 1 + 0.06 * k.lift; // lifted = closer to the camera
+    ctx.scale(sc, sc);
+    ctx.shadowColor = `rgba(0,0,0,${(0.34 - 0.14 * k.lift).toFixed(3)})`;
+    ctx.shadowBlur = 10 + 24 * k.lift;
+    ctx.shadowOffsetX = 9 + 26 * k.lift;
+    ctx.shadowOffsetY = 13 + 30 * k.lift;
 
-    // blade: straight spine on the left, belly curving to the tip
+    // blade seen almost edge-on: dark steel with a thin bright cutting edge
     const g = ctx.createLinearGradient(-half, 0, half, 0);
-    g.addColorStop(0, '#5f6775');
-    g.addColorStop(0.5, '#cfd6df');
-    g.addColorStop(0.62, '#f6f8fb');
-    g.addColorStop(1, '#8b94a2');
+    g.addColorStop(0, '#262a31');
+    g.addColorStop(0.45, '#59616d');
+    g.addColorStop(0.8, '#aab3bf');
+    g.addColorStop(1, '#e9eef4');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.moveTo(-half, -blade);
     ctx.lineTo(half, -blade);
-    ctx.lineTo(half, -120);
-    ctx.quadraticCurveTo(half, -28, -half + 2, 0);
-    ctx.lineTo(-half, -8);
+    ctx.lineTo(half, -84);
+    ctx.quadraticCurveTo(half, -18, 0, 0);
+    ctx.quadraticCurveTo(-half, -18, -half, -84);
     ctx.closePath();
     ctx.fill();
 
-    ctx.shadowColor = 'transparent';
-    // bolster
-    ctx.fillStyle = '#aab2be';
-    ctx.fillRect(-half - 6, -blade - 16, half * 2 + 12, 16);
-    // handle
-    ctx.fillStyle = '#17181b';
+    ctx.fillStyle = '#6f7884';
+    ctx.fillRect(-half - 3, -blade - 12, half * 2 + 6, 12);
+
+    ctx.fillStyle = '#131417';
     ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(-13, -blade - 16 - handle, 26, handle + 8, 12);
-    else ctx.rect(-13, -blade - 16 - handle, 26, handle + 8);
+    if (ctx.roundRect) ctx.roundRect(-9, -blade - 12 - handle, 18, handle + 6, 8);
+    else ctx.rect(-9, -blade - 12 - handle, 18, handle + 6);
     ctx.fill();
-    ctx.fillStyle = '#2d2f35';
-    ctx.fillRect(-13, -blade - 16 - handle + 14, 4, handle - 28);
-    ctx.fillStyle = '#9aa1ad';
-    for (const ry of [-70, -165]) {
+
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = '#2f3238';
+    ctx.fillRect(-9, -blade - 12 - handle + 12, 3, handle - 24);
+    ctx.fillStyle = '#8d94a0';
+    for (const ry of [-60, -160]) {
       ctx.beginPath();
-      ctx.arc(0, -blade - 16 + ry, 4.5, 0, Math.PI * 2);
+      ctx.arc(0, -blade - 12 + ry, 3, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -509,12 +500,13 @@ export function createRenderer(fruit, env) {
     ctx.restore();
   }
 
-  function drawText(ctx, t, count, pixels, lastChange) {
+  function drawText(ctx, t, count, pixels, last) {
     const pop = 0.55 + 0.45 * easeOutBack(clamp01(t / 0.45));
     outlined(ctx, TITLE[0], W / 2, 152, 58, 11, pop);
     outlined(ctx, TITLE[1], W / 2, 216, 58, 11, pop);
 
-    const bump = 1 + 0.16 * Math.exp(-(t - lastChange) * 16);
+    const slow = last ? clamp01((last.d - 0.12) / 0.2) : 0;
+    const bump = 1 + 0.14 * slow * Math.exp(-(t - (last ? last.te : 0)) * 16);
     outlined(ctx, `${count} CUT${count === 1 ? '' : 'S'}`, W / 2, 986, 31, 8, bump);
     outlined(ctx, `${pixels.toLocaleString('en-US')} PIXEL${pixels === 1 ? '' : 'S'}`, W / 2, 1044, 50, 10, bump);
   }
@@ -530,28 +522,38 @@ export function createRenderer(fruit, env) {
 
     let count = 0;
     let pixels = 1;
-    let lastChange = -10;
+    let last = null;
     for (let k = 0; k <= i; k++) {
       const cc = tl.cuts[k];
       if (cc.te <= t) {
         count = cc.count;
         pixels = cc.pixels;
-        lastChange = cc.te;
+        last = cc;
       }
     }
     const outro = clamp01((t - tl.outroStart - 0.1) / 0.8);
     const fade = 1 - 0.45 * easeOutCubic(outro);
 
+    // the board gives a little under each deliberate (slow) cut
+    let dip = 0;
+    if (last && env.shake !== false) {
+      const tau = t - last.te;
+      const slow = clamp01((last.d - 0.12) / 0.2);
+      dip = 2.5 * slow * Math.exp(-tau * 16) * Math.cos(tau * 34);
+    }
+
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     drawBackground(ctx);
+    ctx.save();
+    ctx.translate(0, dip);
     drawBoardBase(ctx);
     drawCells(ctx, t, stage, inProgress);
     drawLines(ctx, t, stage, inProgress, fade);
-    drawBoardBorder(ctx);
-    drawReveal(ctx, t);
-    drawKnife(ctx, knifeState(t));
-    drawText(ctx, t, count, pixels, lastChange);
+    drawBoardFinish(ctx);
+    ctx.restore();
+    if (env.knife !== false) drawKnife(ctx, knifeState(t));
+    drawText(ctx, t, count, pixels, last);
   }
 
   return { timeline: tl, draw };
