@@ -108,22 +108,23 @@ function makeController({ canvasId, bigId, toggleId, restartId, seekId, timeId, 
   }
 
   function syncUi() {
-    ui.toggle.textContent = playing ? 'Duraklat' : 'Oynat';
-    ui.big.classList.toggle('hidden', playing);
-    ui.big.textContent = t >= duration - 0.02 ? '↺' : '▶';
+    if (ui.toggle) ui.toggle.textContent = playing ? 'Duraklat' : 'Oynat';
+    if (ui.big) {
+      ui.big.classList.toggle('hidden', playing);
+      ui.big.textContent = t >= duration - 0.02 ? '↺' : '▶';
+    }
   }
 
   const toggle = () => (playing ? pause() : play());
-  ui.toggle.addEventListener('click', toggle);
-  ui.big.addEventListener('click', toggle);
+  ui.toggle?.addEventListener('click', toggle);
+  ui.big?.addEventListener('click', toggle);
   canvas.addEventListener('click', toggle);
-  ui.restart.addEventListener('click', () => {
+  ui.restart?.addEventListener('click', () => {
     t = 0;
     play();
   });
-  ui.seek.addEventListener('input', () => seek(Number(ui.seek.value)));
-  ui.loop.addEventListener('change', () => {});
-  ui.mute.addEventListener('change', () => {
+  ui.seek?.addEventListener('input', () => seek(Number(ui.seek.value)));
+  ui.mute?.addEventListener('change', () => {
     if (gain) gain.gain.value = ui.mute.checked ? 0 : 1;
   });
   document.addEventListener('keydown', (e) => {
@@ -307,8 +308,8 @@ const pages = {
 // ---- spin ---------------------------------------------------------------
 
 const spinCtl = makePlayer({
-  canvas: $('c-spin'), playBtn: $('play-spin'), seek: $('scrub-spin'),
-  timeEl: $('time-spin'), loopEl: { checked: true }, muteEl: $('mute-spin'),
+  canvas: $('c-spin'),
+  ui: { toggle: $('play-spin'), seek: $('scrub-spin'), time: $('time-spin'), loop: { checked: true }, mute: $('mute-spin') },
   duration: SPIN_DUR,
   build: () => {
     const r = createSpinRenderer({
@@ -332,8 +333,8 @@ for (const id of ['s-bg', 's-speed', 's-title']) $(id).addEventListener('change'
 // ---- planets ------------------------------------------------------------
 
 const planetsCtl = makePlayer({
-  canvas: $('c-planets'), playBtn: $('play-planets'), seek: $('scrub-planets'),
-  timeEl: $('time-planets'), loopEl: { checked: true }, muteEl: $('mute-planets'),
+  canvas: $('c-planets'),
+  ui: { toggle: $('play-planets'), seek: $('scrub-planets'), time: $('time-planets'), loop: { checked: true }, mute: $('mute-planets') },
   duration: PLANETS_DUR,
   build: () => {
     const r = createPlanetsRenderer({
@@ -352,8 +353,8 @@ for (const id of ['pl-bg', 'pl-speed']) $(id).addEventListener('change', () => p
 // ---- cuts ---------------------------------------------------------------
 
 const cutsCtl = makePlayer({
-  canvas: $('c-cuts'), playBtn: $('play-cuts'), seek: $('scrub-cuts'),
-  timeEl: $('time-cuts'), loopEl: { checked: true }, muteEl: $('mute-cuts'),
+  canvas: $('c-cuts'),
+  ui: { toggle: $('play-cuts'), seek: $('scrub-cuts'), time: $('time-cuts'), loop: { checked: true }, mute: $('mute-cuts') },
   duration: CUTS_DUR,
   build: () => {
     const r = createCutsRenderer({
